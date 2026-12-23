@@ -1,7 +1,9 @@
 import { useState, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { Calendar, ArrowRight, X } from "lucide-react";
+import { toast } from "sonner";
 import { Navbar } from "@/components/Navbar";
+import { submitContactForm } from "@/lib/contactApi";
 import { Footer } from "@/components/Footer";
 import { ScrollReveal } from "@/components/ScrollReveal";
 import { Button } from "@/components/ui/button";
@@ -1159,6 +1161,36 @@ const formatDate = (dateString: string) => {
 
 const Blog = () => {
   const [selectedPost, setSelectedPost] = useState<typeof blogPosts[0] | null>(null);
+  const [newsletterEmail, setNewsletterEmail] = useState("");
+  const [isSubscribing, setIsSubscribing] = useState(false);
+
+  const handleNewsletterSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (isSubscribing || !newsletterEmail.trim()) return;
+
+    setIsSubscribing(true);
+    try {
+      const result = await submitContactForm({
+        sender_name: "Newsletter Subscriber",
+        sender_email: newsletterEmail.trim(),
+        phone_number: "",
+        subject: "Newsletter Subscription",
+        message: "Subscribed to the Dosa King newsletter from the Blog page.",
+      });
+
+      if (result.ok) {
+        toast.success("Subscribed to our newsletter!");
+        setNewsletterEmail("");
+      } else {
+        toast.error(result.error || "Failed to subscribe.");
+      }
+    } catch (err) {
+      console.error("Newsletter subscription failed:", err);
+      toast.error("Network error occurred. Please try again.");
+    } finally {
+      setIsSubscribing(false);
+    }
+  };
 
   // Handle ESC key press
   useEffect(() => {
@@ -1303,16 +1335,19 @@ const Blog = () => {
               <p className="text-muted-foreground text-lg mb-8">
                 Subscribe to our newsletter and never miss a new recipe or story
               </p>
-              <div className="flex flex-col sm:flex-row gap-4 max-w-md mx-auto">
+              <form onSubmit={handleNewsletterSubmit} className="flex flex-col sm:flex-row gap-4 max-w-md mx-auto">
                 <input
                   type="email"
+                  required
+                  value={newsletterEmail}
+                  onChange={(e) => setNewsletterEmail(e.target.value)}
                   placeholder="Your email address"
                   className="flex-1 px-4 py-3 rounded-lg bg-muted border border-border text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/50 transition-all"
                 />
-                <Button variant="hero" className="whitespace-nowrap">
-                  Subscribe
+                <Button type="submit" variant="hero" className="whitespace-nowrap" disabled={isSubscribing}>
+                  {isSubscribing ? "Subscribing..." : "Subscribe"}
                 </Button>
-              </div>
+              </form>
             </div>
           </ScrollReveal>
         </div>
