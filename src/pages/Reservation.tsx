@@ -1,7 +1,9 @@
 import React, { useState, useMemo, useEffect } from "react";
 import { motion } from "framer-motion";
 import { Helmet } from "react-helmet-async";
+import { toast } from "sonner";
 import { Navbar } from "@/components/Navbar";
+import { submitContactForm } from "@/lib/contactApi";
 
 const initialFormData = {
     name: "",
@@ -81,6 +83,7 @@ const generateTimeSlots = (dateStr: string, type: "appointment" | "reservation")
 function Reservation() {
     const [activeTab, setActiveTab] = useState("table");
     const [formData, setFormData] = useState(initialFormData);
+    const [isSubmitting, setIsSubmitting] = useState(false);
 
     const resetForm = () => setFormData(initialFormData);
 
@@ -103,39 +106,54 @@ function Reservation() {
         setFormData((prev) => ({ ...prev, [field]: value }));
     };
 
-    const getMailToLink = () => {
-        const subject = `Booking Request - ${activeTab === "table"
-            ? "Table Reservation"
-            : activeTab === "catering"
-                ? "Catering Service"
-                : "Private Event"
-            }`;
+    const handleSubmit = async (e: React.FormEvent) => {
+        e.preventDefault();
+        if (isSubmitting) return;
 
-        const bodyLines = [
-            `Reservation Type: ${subject}`,
-            `Full Name: ${formData.name}`,
-            `Email Address: ${formData.email}`,
-            `Phone: ${formData.phone}`,
+        const reservationType =
+            activeTab === "table"
+                ? "Table Reservation"
+                : activeTab === "catering"
+                    ? "Catering Service"
+                    : "Private Event";
+
+        const subject = `Booking Request - ${reservationType}`;
+
+        const message = [
+            `Reservation Type: ${reservationType}`,
             `Guests: ${formData.guests}`,
             `Date: ${formData.date}`,
             `Time: ${formData.time}`,
-            activeTab !== "table" ? `Venue Address: ${formData.venue}` : null,
-            activeTab !== "table" ? `Estimated Budget: ${formData.budget}` : null,
-            activeTab !== "table" ? `Type of Event: ${formData.eventType}` : null,
-            `Special Requests: ${formData.specialRequests}`,
+            activeTab !== "table" && formData.venue ? `Venue Address: ${formData.venue}` : null,
+            activeTab !== "table" && formData.budget ? `Estimated Budget: ${formData.budget}` : null,
+            activeTab !== "table" && formData.eventType ? `Type of Event: ${formData.eventType}` : null,
+            formData.specialRequests ? `Special Requests: ${formData.specialRequests}` : null,
         ]
             .filter(Boolean)
             .join("\n");
 
-        return `mailto:Dosakingpalace@gmail.com&subject=${encodeURIComponent(
-            subject
-        )}&body=${encodeURIComponent(bodyLines)}`;
-    };
+        setIsSubmitting(true);
+        try {
+            const result = await submitContactForm({
+                sender_name: formData.name,
+                sender_email: formData.email,
+                phone_number: formData.phone,
+                subject,
+                message,
+            });
 
-    const handleSubmit = (e: React.FormEvent) => {
-        e.preventDefault();
-        window.location.href = getMailToLink();
-        resetForm();
+            if (result.ok) {
+                toast.success("Booking request sent successfully!");
+                resetForm();
+            } else {
+                toast.error(result.error || "Failed to submit booking request.");
+            }
+        } catch (err) {
+            console.error("Submission failed:", err);
+            toast.error("Network error occurred. Please try again.");
+        } finally {
+            setIsSubmitting(false);
+        }
     };
 
     return (
@@ -187,6 +205,7 @@ function Reservation() {
                                 {/* Tabs */}
                                 <div className="flex gap-2 mb-6">
                                     <button
+                                        type="button"
                                         onClick={() => setActiveTab("table")}
                                         className={`px-4 py-2 rounded-xl text-sm font-medium ${activeTab === "table"
                                             ? "bg-yellow-500 text-white"
@@ -197,6 +216,7 @@ function Reservation() {
                                     </button>
 
                                     <button
+                                        type="button"
                                         onClick={() => setActiveTab("catering")}
                                         className={`px-4 py-2 rounded-xl text-sm ${activeTab === "catering"
                                             ? "bg-yellow-500 text-white"
@@ -207,6 +227,7 @@ function Reservation() {
                                     </button>
 
                                     <button
+                                        type="button"
                                         onClick={() => setActiveTab("event")}
                                         className={`px-4 py-2 rounded-xl text-sm ${activeTab === "event"
                                             ? "bg-yellow-500 text-white"
@@ -537,9 +558,10 @@ function Reservation() {
 
                                 <button
                                     type="submit"
-                                    className="w-full mt-6 block text-center bg-yellow-500 hover:bg-yellow-400 text-black py-3 rounded-xl font-semibold transition-all duration-300 shadow-lg hover:shadow-yellow-500/30"
+                                    disabled={isSubmitting}
+                                    className="w-full mt-6 block text-center bg-yellow-500 hover:bg-yellow-400 disabled:opacity-60 disabled:cursor-not-allowed text-black py-3 rounded-xl font-semibold transition-all duration-300 shadow-lg hover:shadow-yellow-500/30"
                                 >
-                                    Send Booking Request
+                                    {isSubmitting ? "Sending..." : "Send Booking Request"}
                                 </button>
                             </form>
                         </div>
